@@ -20,8 +20,8 @@ import { formatMultiplier, parseMultiplier } from "./scaling.ts";
  * `GET /` — the dishes this household means to cook (#345).
  *
  * It replaced the meal calendar. There are no days and no meals: a dish gets
- * here from its recipe page, and leaves when somebody taps **Kokattu** or
- * takes it off. The order is the order they were added in, which is the only
+ * here from its row in the recipe list or its recipe page, and leaves when
+ * somebody taps **Kokattu** or takes it off. The order is the order they were added in, which is the only
  * order the list knows.
  *
  * Each row's own tap opens the recipe at this dish's size, because cooking is
@@ -39,8 +39,8 @@ export async function cookListScreen(
       ${dishes.length === 0
         ? html`<div class="nothing">
             <p class="empty">
-              Listalla ei ole vielä mitään. Lisää ruoka listalle sen reseptin
-              sivulta.
+              Listalla ei ole vielä mitään. Lisää ruoka listalle
+              reseptien ＋-painikkeesta.
             </p>
             <p><a class="button" href="/recipes">Selaa reseptejä</a></p>
           </div>`

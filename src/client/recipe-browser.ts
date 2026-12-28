@@ -27,6 +27,121 @@
 var HASH_KEY = "#haku=";
 
 browseInstantly();
+addInPlace();
+
+/**
+ * ＋ on a row puts the dish on the to-do list without leaving the list
+ * (eeron-omat-taskit#555). Without `fetch` the button is an ordinary post that
+ * lands on the to-do list, so this only ever saves the trip there and back.
+ */
+function addInPlace(): void {
+  if (typeof document.querySelector !== "function" || !window.fetch) return;
+  var found = document.querySelector(".recipes");
+  var line = document.querySelector(".list-add-said") as HTMLElement | null;
+  if (found === null || line === null) return;
+  var said = line;
+  var hiding = 0;
+
+  found.addEventListener("click", function (event: Event): void {
+    var button = addButton(event.target as Element | null);
+    if (button === null) return;
+    event.preventDefault();
+    add(button);
+  });
+
+  // Going back shows the list as it was drawn, before a dish was added on
+  // another page or by ＋ itself, and a second tap would add it twice.
+  window.addEventListener("pageshow", function (event: PageTransitionEvent): void {
+    var navigation = window.performance && window.performance.navigation;
+    if (event.persisted || (navigation && navigation.type === 2)) tickListed();
+  });
+
+  function tickListed(): void {
+    window.fetch("/api/batches", {
+      credentials: "same-origin",
+      cache: "no-store",
+    }).then(function (response): Promise<void> | void {
+      if (!response.ok) return;
+      return response.json().then(function (body: unknown): void {
+        var batches = (body as { batches: { id: number; recipeId: number }[] }).batches;
+        for (var index = 0; index < batches.length; index += 1) {
+          var batch = batches[index]!;
+          var button = document.querySelector(
+            'button[data-recipe-id="' + batch.recipeId + '"]:not([disabled])',
+          );
+          if (button === null || !button.parentNode) continue;
+          var tick = tickFor(batch.id, button.getAttribute("data-title") || "");
+          button.parentNode.replaceChild(tick, button);
+        }
+      });
+    }).then(undefined, function (): void {
+      // The list still works as drawn.
+    });
+  }
+
+  function add(button: HTMLButtonElement): void {
+    var title = button.getAttribute("data-title") || "";
+    // Disabled until the answer is in, so a double tap is one dish.
+    button.disabled = true;
+    window.fetch("/api/batches", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        recipeId: Number(button.getAttribute("data-recipe-id")),
+        multiplier: Number(button.value),
+      }),
+    }).then(function (response): Promise<void> | void {
+      if (response.status >= 400 && response.status < 500) {
+        button.disabled = false;
+        say(title + ": lisäys ei onnistunut. Lataa sivu uudelleen.", true);
+        return;
+      }
+      if (!response.ok) throw new Error("unknown outcome");
+      return response.json().then(function (body: unknown): void {
+        var tick = tickFor((body as { id: number }).id, title);
+        var focused = document.activeElement === button;
+        if (button.parentNode) button.parentNode.replaceChild(tick, button);
+        if (focused) tick.focus();
+        say(title + " lisättiin kokattaviin.", false);
+      });
+    }).then(undefined, function (): void {
+      // The dish may have been saved and only the answer lost.
+      button.disabled = false;
+      say(title + ": yhteys katkesi. Tarkista Kokattavat ennen kuin yrität uudelleen.", true);
+    });
+  }
+
+  function say(text: string, refused: boolean): void {
+    window.clearTimeout(hiding);
+    said.className = refused ? "list-add-said is-refused" : "list-add-said";
+    said.hidden = false;
+    said.textContent = text;
+    // A refusal stays until the next tap: it asks for something to be done.
+    if (!refused) {
+      hiding = window.setTimeout(function (): void {
+        said.hidden = true;
+      }, 4000);
+    }
+  }
+}
+
+function addButton(target: Element | null): HTMLButtonElement | null {
+  for (var node = target; node !== null; node = node.parentElement) {
+    if (node.getAttribute("data-recipe-id") !== null) return node as HTMLButtonElement;
+  }
+  return null;
+}
+
+/** The ✓ `recipes.ts::cookListButton` draws for a dish already on the list. */
+function tickFor(batchId: number, title: string): HTMLAnchorElement {
+  var tick = document.createElement("a");
+  tick.className = "list-add is-on";
+  tick.setAttribute("href", "/batches/" + batchId);
+  tick.setAttribute("aria-label", "Kokattavissa: " + title);
+  tick.appendChild(document.createTextNode("✓"));
+  return tick;
+}
 
 function browseInstantly(): void {
   if (typeof document.querySelector !== "function") return;
@@ -168,7 +283,8 @@ function carriedForm(browser: Element): Posting[] {
   var overriding = form.querySelectorAll("[formaction]");
   for (var index = 0; index < overriding.length; index += 1) {
     var button = overriding.item(index);
-    if (button === null) continue;
+    // A row's ＋ sits in here but belongs to a form of its own.
+    if (button === null || (button as HTMLButtonElement).form !== form) continue;
     posting.push({
       node: button,
       attribute: "formaction",
