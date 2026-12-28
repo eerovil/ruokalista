@@ -27,7 +27,7 @@ import type { RecipeSummary } from "./recipe-read.ts";
  * a recipe the same way, and the screen decides only what surrounds it.
  *
  * `/picker` went with the meal calendar (#345); `/recipes` is the one screen
- * left, and a dish now goes onto the to-do list from its own recipe page. The
+ * left; a dish goes onto the to-do list from its row there or its own page. The
  * `carried` fields and the row callback stay, because they cost nothing and a
  * second browsing screen would need them again.
  *

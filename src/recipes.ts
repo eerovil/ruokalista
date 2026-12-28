@@ -22,6 +22,7 @@ import {
   type CookRecord,
   type EveryoneCookRecord,
 } from "./cook-history.ts";
+import { cookList } from "./cook-list.ts";
 import { shortDate } from "./dates.ts";
 import {
   browseFields,
@@ -70,7 +71,7 @@ import {
   type RecipeSharingState,
   type SharingDraft,
 } from "./recipe-publish.ts";
-import { preferredMultiplierFor } from "./recipe-preference.ts";
+import { preferredMultiplierFor, preferredMultipliers } from "./recipe-preference.ts";
 import {
   findReadableRecipe,
   publicRecipeSummaries,
@@ -264,11 +265,12 @@ export async function recipeList(
   notice: ListNotice | null,
   bulkCategory: string | null = null,
 ): Promise<Raw> {
-  const [own, shared, history, everyone] = await Promise.all([
+  const [own, shared, history, everyone, dishes] = await Promise.all([
     recipeSummaries(db, member.householdId, state.query),
     publicRecipeSummaries(db, member.householdId, state.query),
     cookHistory(db, member.householdId),
     everyoneCookHistory(db, member.householdId),
+    cookList(db, member.householdId),
   ]);
   const everything = state.hideShared ? own : newestFirst([...own, ...shared]);
   // Another household's empty dish never reaches this list (the readable
@@ -277,6 +279,19 @@ export async function recipeList(
     ? everything.filter((recipe) => recipe.empty)
     : everything;
   const anyEmpty = own.some((recipe) => recipe.empty);
+  // A dish can be on the list twice; its row then leads to the latest one.
+  const listed = new Map(dishes.map((dish) => [dish.recipeId, dish.id]));
+  const sizes = await preferredMultipliers(
+    db,
+    member.householdId,
+    matching.map((recipe) => recipe.id),
+  );
+  const listButton = (recipe: RecipeSummary) =>
+    cookListButton(
+      recipe,
+      listed.get(recipe.id) ?? null,
+      sizes.get(recipe.id) ?? DEFAULT_MULTIPLIER,
+    );
 
   return html`<h1>Reseptit</h1>
     ${recipeBrowser(
@@ -310,7 +325,7 @@ export async function recipeList(
                 />
                 <a href="/recipes/${recipe.id}"
                   >${card}${emptyBadge(recipe)}${sharingBadge(recipe)}</a
-                >`
+                >${listButton(recipe)}`
             : // An unticked, invisible box keeps the row lined up with the
               // ones that can be ticked. It has no name, so it posts nothing.
               html`<input
@@ -324,10 +339,14 @@ export async function recipeList(
                   >${card}<span class="badge is-shared"
                     >${recipe.publishedAt === null ? "Jaettu sinulle" : "Julkinen"}</span
                   ></a
-                >`,
+                >${listButton(recipe)}`,
         // The list rides inside the form the bulk actions post, so ticking a
         // row means one thing on this screen rather than two.
-        wrap: (list) => html`<form
+        // The ＋ buttons belong to a form of their own, outside it: they must
+        // not post the ticks, nor be what Enter on a tick presses.
+        wrap: (list) => html`<form method="post" id="${COOK_LIST_FORM}"></form>
+        <p class="list-add-said" role="status" hidden></p>
+        <form
           method="post"
           action="/recipes/julkaisu"
           class="stacked"
@@ -351,6 +370,48 @@ export async function recipeList(
     )}
     ${PUBLISH_STYLE}
     ${CATEGORY_STYLE}`;
+}
+
+const COOK_LIST_FORM = "kokattaviin";
+
+/**
+ * The row's own way onto the to-do list (eeron-omat-taskit#555).
+ *
+ * ＋ adds the dish at the size its page would open at. `src/client/
+ * recipe-browser.ts` does that in place; without script it is the recipe
+ * page's own post, which lands on the list. A dish already there shows ✓,
+ * which leads to that dish — never adds it again or takes it off, because a
+ * stray tap while scrolling must not lose a size somebody chose.
+ */
+function cookListButton(
+  recipe: RecipeSummary,
+  listedId: number | null,
+  multiplier: number,
+): Raw {
+  if (listedId !== null) {
+    return html`<a
+      class="list-add is-on"
+      href="/batches/${listedId}"
+      aria-label="Kokattavissa: ${recipe.title}"
+      >✓</a
+    >`;
+  }
+  const size = multiplier === DEFAULT_MULTIPLIER ? "" : formatMultiplier(multiplier);
+  return html`<button
+    type="submit"
+    form="${COOK_LIST_FORM}"
+    formaction="/recipes/${recipe.id}/kokattaviin"
+    name="preset"
+    value="${String(multiplier)}"
+    class="list-add"
+    data-recipe-id="${recipe.id}"
+    data-title="${recipe.title}"
+    aria-label="Lisää kokattaviin: ${recipe.title}${size === "" ? "" : ` · ${size}`}"
+  >
+    <span aria-hidden="true">＋</span>${size === ""
+      ? ""
+      : html`<span class="list-add-size">${size}</span>`}
+  </button>`;
 }
 
 /**
@@ -1311,6 +1372,24 @@ function hasRevealableMention(recipe: Recipe, multiplier: number): boolean {
 const PUBLISH_STYLE = html`<style>
   .recipes.is-selectable li { display: flex; align-items: center; gap: .6rem; }
   .recipes.is-selectable li > a { flex: 1; min-width: 0; }
+  .recipes.is-selectable li > .list-add {
+    display: flex; flex: 0 0 auto; flex-direction: column; gap: 0;
+    align-items: center; justify-content: center;
+    width: var(--tap); min-height: var(--tap); padding: 0;
+    color: var(--accent); font-size: 1.2rem; line-height: 1.1;
+    text-decoration: none; }
+  .recipes.is-selectable li > .list-add.is-on { font-weight: 700; }
+  .list-add:disabled { opacity: .5; }
+  .list-add-size { font-size: .7rem; }
+  /* Over the page rather than in it, so the row under the thumb stays put. */
+  .list-add-said {
+    position: fixed; left: 1rem; right: 1rem; z-index: 3; margin: 0 auto;
+    bottom: calc(var(--tabs-height) + env(safe-area-inset-bottom) + .6rem);
+    max-width: 30rem; padding: .7rem .8rem; font-size: .9rem;
+    color: var(--accent); background: var(--surface);
+    border: 1px solid var(--accent); border-radius: var(--radius); }
+  .list-add-said.is-refused { color: var(--warn); border-color: var(--warn); }
+  .list-add-said[hidden] { display: none; }
   .recipe-pick, .recipe-pick-gap { width: auto; min-height: 0; flex: 0 0 auto; }
   .badge.is-published { margin: 0 0 0 auto; align-self: center;
     color: var(--accent); border-color: var(--accent); white-space: nowrap; }
