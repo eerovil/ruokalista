@@ -55,6 +55,26 @@ test("a dish already on the list opens as ticked", async ({ page }) => {
   await expect(add(page, "Kaalilaatikko")).toBeVisible();
 });
 
+test("going back to the list ticks what was added since it was drawn", async ({ page }) => {
+  await page.goto("/recipes");
+  await row(page, "Lasagne").locator('a[href="/recipes/3"]').click();
+  await page.getByRole("button", { name: /Lisää kokattaviin/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recipes$/);
+  await expect(tick(page, "Lasagne")).toBeVisible();
+
+  // And a dish ＋ itself added, once the page has been left.
+  await add(page, "Kaalilaatikko").click();
+  await expect(tick(page, "Kaalilaatikko")).toBeVisible();
+  await page.goto("/ostoslista");
+  await page.goBack();
+  await expect(tick(page, "Kaalilaatikko")).toBeVisible();
+  await expect(tick(page, "Lasagne")).toBeVisible();
+  expect(await listed(page)).toHaveLength(2);
+});
+
 test("a shared dish goes on this household's list only", async ({ page, context }) => {
   await page.goto("/recipes");
   await add(page, "Naapurin uunikala").click();

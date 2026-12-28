@@ -49,6 +49,36 @@ function addInPlace(): void {
     add(button);
   });
 
+  // Going back shows the list as it was drawn, before a dish was added on
+  // another page or by ＋ itself, and a second tap would add it twice.
+  window.addEventListener("pageshow", function (event: PageTransitionEvent): void {
+    var navigation = window.performance && window.performance.navigation;
+    if (event.persisted || (navigation && navigation.type === 2)) tickListed();
+  });
+
+  function tickListed(): void {
+    window.fetch("/api/batches", {
+      credentials: "same-origin",
+      cache: "no-store",
+    }).then(function (response): Promise<void> | void {
+      if (!response.ok) return;
+      return response.json().then(function (body: unknown): void {
+        var batches = (body as { batches: { id: number; recipeId: number }[] }).batches;
+        for (var index = 0; index < batches.length; index += 1) {
+          var batch = batches[index]!;
+          var button = document.querySelector(
+            'button[data-recipe-id="' + batch.recipeId + '"]:not([disabled])',
+          );
+          if (button === null || !button.parentNode) continue;
+          var tick = tickFor(batch.id, button.getAttribute("data-title") || "");
+          button.parentNode.replaceChild(tick, button);
+        }
+      });
+    }).then(undefined, function (): void {
+      // The list still works as drawn.
+    });
+  }
+
   function add(button: HTMLButtonElement): void {
     var title = button.getAttribute("data-title") || "";
     // Disabled until the answer is in, so a double tap is one dish.

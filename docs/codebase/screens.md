@@ -49,7 +49,8 @@ The recipe list adds too: each row of `/recipes` ends in **＋**
 (`recipes.ts::cookListButton`), which puts the dish on the list at the
 household's default size and turns into **✓** without leaving the page
 (`src/client/recipe-browser.ts::addInPlace`). **✓** links to the dish's
-`/batches/:id`. The buttons use the `form` attribute to belong to a form
+`/batches/:id`. Going back to the list asks `/api/batches` again, because the
+browser shows the list as it was first drawn. The buttons use the `form` attribute to belong to a form
 outside the bulk one, so they never post its ticks. Without script ＋ is the
 recipe page's own post and lands on `/`.
 
