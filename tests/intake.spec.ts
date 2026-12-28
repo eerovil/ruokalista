@@ -632,6 +632,8 @@ test("the review reads as the recipe it will become", async ({ page }) => {
 });
 
 test("what will be created is stated before saving", async ({ page }) => {
+  // An earlier test saves hunaja, and a known name is no longer a new one.
+  reseed();
   await stubStructuring(page);
   await pasteAndStructure(page);
 
@@ -651,6 +653,8 @@ test("the model's own doubts are gathered at the top", async ({ page }) => {
 });
 
 test("the unmatched line is the only one marked new", async ({ page }) => {
+  // An earlier test saves hunaja, and a known name is no longer a new one.
+  reseed();
   await stubStructuring(page);
   await pasteAndStructure(page);
 
@@ -800,6 +804,8 @@ test("answering the new line saves the recipe", async ({ page }) => {
 test("pointing a new line at an existing ingredient creates nothing", async ({
   page,
 }) => {
+  // An earlier test saves hunaja, and a known name is no longer a new one.
+  reseed();
   await stubStructuring(page);
   await pasteAndStructure(page);
 
@@ -1211,6 +1217,36 @@ test("an import survives leaving and opens later without a second model call", a
   await expect(page.getByRole("heading", { name: "Tarkista resepti" })).toBeVisible();
   await expect(page.locator(".review-title")).toHaveText(DRAFT_FIXTURE.title);
   expect(starts).toBe(1);
+});
+
+test("a known ingredient's name wins over a neighbour's id on both ways to the review", async ({
+  page,
+}) => {
+  // The model named the row right and copied the id of another ingredient.
+  const [first] = DRAFT_FIXTURE.lines;
+  const draft = {
+    ...DRAFT_FIXTURE,
+    steps: [],
+    lines: [{ ...first, ingredient_id: 5, ingredient_name: "valkokaali" }],
+  };
+  executeLocalSql(
+    `INSERT INTO intake_job
+      (id, household_id, created_by, status, source_route, source_text,
+       draft_json, created_at, updated_at)
+     VALUES ('wrong-neighbour', 1, 1, 'ready', 'pasted', 'Uunikaali',
+       '${JSON.stringify(draft).replaceAll("'", "''")}',
+       CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+  );
+
+  await page.goto("/intake/imports/wrong-neighbour/review");
+  await expect(page.locator('[name="line.0.ingredient"]')).toHaveValue("3");
+
+  const streamed = await page.request.post("/intake/correct", {
+    form: { draft: JSON.stringify(draft), route: "pasted", sourceText: "Uunikaali" },
+    headers: { origin: new URL(page.url()).origin },
+  });
+  await page.setContent(await streamed.text());
+  await expect(page.locator('[name="line.0.ingredient"]')).toHaveValue("3");
 });
 
 test("another household cannot see an import or its status", async ({ browser, page }) => {

@@ -400,7 +400,6 @@ export const DRAFT_SCHEMA = {
           unit: nullable("string"),
           alt_quantity: nullable("number"),
           alt_unit: nullable("string"),
-          ingredient_id: nullable("integer"),
           ingredient_name: { type: "string" },
           source_line: { type: "string" },
           section: nullable("string"),
@@ -419,7 +418,6 @@ export const DRAFT_SCHEMA = {
           "unit",
           "alt_quantity",
           "alt_unit",
-          "ingredient_id",
           "ingredient_name",
           "source_line",
           "section",
@@ -531,11 +529,11 @@ Useasta lähteestä koostuvan aineiston lisäsäännöt:
  * same heading — a second wording for the same fact is a second thing to drift.
  */
 export function ingredientDictionary(ingredients: IngredientSummary[]): string {
-  const list = ingredients
-    .map((ingredient) => `${ingredient.id}\t${ingredient.name}`)
-    .join("\n");
+  // Names only. A model copies words reliably and 16-digit ids less so: it once
+  // answered `ranskankerma` with the id of the row next to it.
+  const list = ingredients.map((ingredient) => ingredient.name).join("\n");
 
-  return `Talouden hyväksytyt ainekset (id, nimi):
+  return `Talouden hyväksytyt ainekset, yksi nimi rivillä:
 
 ${list || "(ei vielä yhtään)"}`;
 }
@@ -571,8 +569,11 @@ export const DRAFT_RULES = `Säännöt, joista ei poiketa:
   jakaudu kahteen osaan eikä ennen/jälkeen-vaiheeseen.
 - Aseta yield_portions vain jos teksti kertoo annosmäärän.
 - source_text on annettu teksti sellaisenaan.
-- Yhdistä jokainen rivi olemassa olevaan ainekseen sen id:llä kun jokin selvästi
-  sopii. Muuten jätä ingredient_id null ja ehdota nimi ingredient_name-kentässä.
+- Kun jokin talouden hyväksytyistä aineksista selvästi sopii riville, kirjoita
+  ingredient_name-kenttään sen nimi täsmälleen niin kuin se listalla lukee,
+  merkki merkiltä, myös taivutusmuoto ja suluissa oleva tarkenne. Älä lyhennä,
+  taivuta tai korjaa listan nimeä: muuten poikkeava nimi luo uuden aineksen.
+  Vasta jos mikään listan aines ei sovi, ehdota oma nimi perusmuodossa.
 - Jos ruokalaji on kirjoitettu nimettyihin osiin — kuten lasagnen
   jauhelihakastike ja juustokastike — merkitse jokaisen rivin ja vaiheen
   section-kenttään sen osan nimi täsmälleen kuten se sivulla lukee. Jos rivi tai
@@ -992,7 +993,6 @@ function assertDraftWire(raw: unknown): void {
       "unit",
       "alt_quantity",
       "alt_unit",
-      "ingredient_id",
       "ingredient_name",
       "source_line",
       "section",
@@ -1001,7 +1001,9 @@ function assertDraftWire(raw: unknown): void {
     ],
     // Optional: a bundle written before issue #183 offers no alternatives, and
     // refusing it would break every draft AgentDeck has already generated.
-    ["alternative_group"]);
+    // `ingredient_id` is in bundles and in drafts stored before the model was
+    // asked for names only (eeron-omat-taskit#556).
+    ["alternative_group", "ingredient_id"]);
     requireNumberOrNull(line["quantity"], `lines[${index}].quantity`);
     requireNumberOrNull(line["quantity_max"], `lines[${index}].quantity_max`);
     requireStringOrNull(line["unit"], `lines[${index}].unit`);
@@ -1017,7 +1019,10 @@ function assertDraftWire(raw: unknown): void {
     if (altQuantity !== null && line["quantity"] === null) {
       invalid(`lines[${index}].alternative measurement requires quantity`);
     }
-    requireWholeOrNull(line["ingredient_id"], `lines[${index}].ingredient_id`);
+    requireWholeOrNull(
+      line["ingredient_id"] ?? null,
+      `lines[${index}].ingredient_id`,
+    );
     requireString(line["ingredient_name"], `lines[${index}].ingredient_name`);
     requireString(line["source_line"], `lines[${index}].source_line`);
     requireStringOrNull(line["section"], `lines[${index}].section`);

@@ -910,6 +910,8 @@ test.describe("signed in", () => {
   });
 
   test("the approval gate refusing", async ({ page }) => {
+    // An earlier shot saves hunaja, and a known name is no longer a new one.
+    reseed();
     await stubStructuring(page);
     await page.goto("/intake");
     await page.getByLabel("Reseptin nimi, linkki tai koko teksti").fill("Uunikaali\n½ dl öljyä");

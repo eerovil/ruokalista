@@ -133,9 +133,9 @@ const SHARED_EDIT_RULES = `Muokkaustehtävän säännöt:
   ja jätä muiden osien section-arvot ennalleen.
 - Käytä olemassa olevan osan annettua nimeä. Pelkkä kirjainkoon tai ympäröivien
   välilyöntien ero tarkoittaa samaa osaa; muu nimi tarkoittaa uutta osaa.
-- Säilytä olemassa olevan rivin ingredient_id sellaisenaan. Uudella rivillä
-  yhdistä olemassa olevaan ainekseen id:llä kun jokin selvästi sopii, muuten
-  ingredient_id on null ja ingredient_name on ehdottamasi nimi.
+- Säilytä olemassa olevan rivin ingredient_name merkki merkiltä sellaisenaan,
+  ellei muutospyyntö vaihda ainesta. Uuden rivin nimi valitaan samoin kuin
+  muutenkin: ensin talouden hyväksytyistä aineksista.
 - Uuden rivin source_line on rivin oma sanamuoto, esimerkiksi "2 dl kermaa".
   Alkuperäisessä tekstissä ei ole sille riviä, joten sitä ei voi kopioida.
 - source_text on aina tyhjä merkkijono. Reseptin alkuperäinen teksti on tallenne
@@ -159,7 +159,7 @@ const EXTEND_RULES = `Toimintatapa: TÄYDENNÄ NYKYISTÄ.
 - Nykyinen resepti on pohja, joka säilytetään. Lisää sen päälle vain se, mitä
   muutospyyntö pyytää.
 - Kaikki muu säilyy sanatarkasti ennallaan: title, yield_portions, ainesrivien
-  järjestys, määrät, yksiköt, ingredient_id-arvot, source_line-kentät,
+  järjestys, määrät, yksiköt, ingredient_name-arvot, source_line-kentät,
   section-arvot ja vaiheiden teksti.
 - Älä nimeä reseptiä uudelleen äläkä muuta yield_portions-arvoa, ellei
   muutospyyntö sitä nimenomaisesti pyydä.
@@ -306,7 +306,6 @@ export function recipeWire(recipe: Recipe): unknown {
         unit: line.unit,
         alt_quantity: line.altQuantity,
         alt_unit: line.altUnit,
-        ingredient_id: line.ingredientId,
         ingredient_name: line.ingredient,
         source_line: line.sourceLine,
         section,

@@ -281,8 +281,8 @@ return later; queued/running, ready and failed imports remain listed on
 
 The Queue consumer runs the model independently of the browser request.
 
-The Worker loads the household's whole ingredient list — id and name, about 300
-rows — and puts it in the prompt, per #11. It asks for one JSON object:
+The Worker loads the household's whole ingredient list, about 300 rows, and puts
+the names, never the ids, in the prompt, per #11. It asks for one JSON object:
 
 ```json
 {
@@ -292,16 +292,16 @@ rows — and puts it in the prompt, per #11. It asks for one JSON object:
   "steps": ["...", "..."],
   "lines": [
     { "quantity": 0.5, "quantity_max": null, "unit": "dl",
-      "alt_quantity": null, "alt_unit": null, "ingredient_id": 42,
+      "alt_quantity": null, "alt_unit": null,
       "ingredient_name": "öljy", "source_line": "½dl öljyä" },
     { "quantity": 1, "quantity_max": 1.5, "unit": "l",
-      "alt_quantity": null, "alt_unit": null, "ingredient_id": 7,
+      "alt_quantity": null, "alt_unit": null,
       "ingredient_name": "vesi", "source_line": "1–1 ja ½ l vettä" },
     { "quantity": 0.5, "quantity_max": null, "unit": "kpl",
-      "alt_quantity": 500, "alt_unit": "g", "ingredient_id": 91,
+      "alt_quantity": 500, "alt_unit": "g",
       "ingredient_name": "valkokaali", "source_line": "½ (500 g) valkokaali" },
     { "quantity": null, "quantity_max": null, "unit": null,
-      "alt_quantity": null, "alt_unit": null, "ingredient_id": null,
+      "alt_quantity": null, "alt_unit": null,
       "ingredient_name": "sitruunaruoho", "source_line": "hieman sitruunaruohoa" }
   ]
 }
@@ -314,8 +314,8 @@ written out in words like `1–1 ja ½ l`, and leave it null otherwise; use
 `alt_quantity` / `alt_unit` when the line measures the same item twice in
 different units, keeping the two in the order the source wrote them; set
 `yield_portions` only when the text states one; and match each line to an
-existing ingredient by id when one clearly fits, otherwise leave `ingredient_id`
-null and propose a name. `source_text` is echoed back for the pasted route and
+existing ingredient by writing its name exactly as listed when one clearly fits,
+otherwise propose a name. `source_text` is echoed back for the pasted route and
 is the transcription for the photographed route — that is what gets kept
 forever.
 
@@ -337,7 +337,7 @@ The draft lands on a screen the human works through:
   quantity field takes an optional second number for a range, and a line can be
   given a second measurement in another unit. This row is where a human fixes
   whatever the model could not fit.
-- Lines whose `ingredient_id` came back null are marked **new**. Each offers two
+- Lines whose name is not an existing ingredient's are marked **new**. Each offers two
   answers: approve the proposed name as a new shared ingredient, or point the
   line at an existing one. Nothing can be saved while a line is unanswered —
   this is the human approval #6 requires, and it is deliberately in the way.
