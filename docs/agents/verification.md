@@ -105,8 +105,11 @@ request without the full local run is not skipping verification; it is running
 it once instead of twice.
 
 Before running Playwright shards side by side here, give each its own worktree,
-home folder, port (`PLAYWRIGHT_PORT`) and debug port, and check that no shard's
-file list is empty (`npx playwright test --list --shard=1/4`).
+home folder (`RUOKALISTA_CONTAINER_HOME`), port and debug port. Keep the
+`PLAYWRIGHT_PORT` values at least 2 apart: each run also takes the next port up
+for its shop fixture. The debug port is `dev.inspector_port` in that worktree's
+`wrangler.jsonc`; do not commit it. Check that no shard's file list is empty:
+`./scripts/playwright.sh npx playwright test --list --shard=1/4`.
 
 ## After a review fixes something
 
