@@ -122,6 +122,8 @@ Each of these has cost somebody real time. The detail is in the linked doc.
 - **Model calls cost real money and the budget is small.** Almost everything
   about intake is testable without spending anything; only call the model when
   the model call itself changed. See [intake](docs/codebase/intake.md).
+- **Never have a model copy long ids from a list.** Let it write names, and find
+  the ids in code.
 - **`docs/spec.md` has drifted.** It still describes `meal_entry` as current and
   the planned-batch model as a proposal; the swap merged in #57/#86. It also
   still describes scaling as a portion count divided by a recipe's yield, which
