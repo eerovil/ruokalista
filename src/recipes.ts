@@ -1690,7 +1690,7 @@ const RECIPE_VIEW_STYLE = html`<style>
   .recipe-ingredient-copy .amount { white-space: nowrap; }
   /* An ingredient this household leaves out (#382), and its tick. */
   .omit-form { flex: none; margin: 0; scroll-margin-top: 40vh; }
-  .omit-form .row-tick { min-height: var(--tap-compact); padding: 0;
+  .omit-form .row-tick { width: 2.25rem; min-height: var(--tap-compact); padding: 0;
     background: none; border: 0; cursor: pointer; }
   .omit-form .row-tick:focus-visible { outline: 2px solid var(--accent); }
   /* Says what the boxes are, over their column; each has its own label too. */
@@ -1821,7 +1821,12 @@ const RECIPE_PRODUCT_STYLE = html`<style>
     min-height: 0;
   }
   .recipe-view:not(:has(.product-picks:checked)) .recipe-ingredient .s-shopping-product {
-    flex: 0 1 auto; width: auto; max-width: 10rem; min-width: 0;
+    flex: 0 1000 auto; width: auto; max-width: 10rem; min-width: 3rem;
+  }
+  /* The ingredient keeps its line and the product's name is what is cut
+     short: with the leave-out tick beside them (#382) both no longer fit. */
+  .recipe-view:not(:has(.product-picks:checked)) .recipe-ingredient-copy {
+    flex: 1 1 auto;
   }
 </style>`;
 
