@@ -208,7 +208,7 @@ test("the model is handed the current recipe, not an empty page", () => {
   assert.match(content, /Nykyinen resepti kokonaisuudessaan:/);
   assert.match(content, /"title": "Uunikaali"/);
   assert.match(content, /"ingredient_name": "kerma"/);
-  assert.match(content, /"ingredient_id": 7/);
+  assert.doesNotMatch(content, /ingredient_id/);
 });
 
 test("the recipe's own source text rides along as background", () => {

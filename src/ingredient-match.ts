@@ -2,14 +2,13 @@ import type { IngredientSummary } from "./ingredients.ts";
 import type { Draft, DraftLine } from "./intake.ts";
 
 /**
- * Hold the model's ingredient id against the name it wrote beside it.
+ * Find the ingredient each line names. The model is shown names and answers
+ * with a name; only this turns it into an id.
  *
- * The model picks an ingredient by copying a 16-digit id out of a long list,
- * and it can copy the id from the row above or below. That is how "180–200 g
- * ranskankermaa" came back named `ranskankerma` with the id of
- * `ranskanperunat`. A name that is exactly a known ingredient's is therefore
- * the stronger evidence. Any other name is only a description of the row
- * (`tuorejuusto` for `maustamaton tuorejuusto`), so there the id stands.
+ * A draft stored before that still carries an id the model copied from a list,
+ * sometimes from the row next to the right one: `ranskankerma` with the id of
+ * `ranskanperunat`. There an exact name wins, and beside any other name, which
+ * only described the row, the old id stands.
  *
  * Applied when a draft is opened for review rather than when it is stored, so
  * an import that was already waiting is corrected as well.

@@ -43,13 +43,13 @@ reach a member as Finnish through `importFailureMessage`, which logs the
 English detail; `intake.model_usage` carries `stop_reason` alongside the token
 counts, so a truncated import is visible in `wrangler tail`.
 
-**A known name wins over the model's id.** The model matches an ingredient by
-copying its 16-digit id out of the list in the prompt, and it can copy the
-neighbouring row's: "ranskankermaa" came back named `ranskankerma` with the id
-of `ranskanperunat`. `src/ingredient-match.ts` compares the two when the review
-opens. A name that is exactly a known ingredient's decides; any other name
-leaves the model's id alone. A wrong id beside a name that is not in the list
-is therefore still possible, and is what the review is for.
+**The model answers with ingredient names, never ids.** It used to copy a
+16-digit id out of the list in the prompt, and once copied the neighbouring
+row's: "ranskankermaa" came back named `ranskankerma` with the id of
+`ranskanperunat`. It is now shown names only, and `src/ingredient-match.ts`
+finds the ingredient when the review opens. A name that is not exactly in the
+list is offered as a new ingredient. Drafts stored earlier still carry an id:
+an exact name wins over it, and beside any other name the id stands.
 
 ## A failure in the browser leaves a line too (#222)
 

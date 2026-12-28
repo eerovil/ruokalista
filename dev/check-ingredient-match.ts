@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { matchIngredients } from "../src/ingredient-match.ts";
-import { draftFromJson } from "../src/intake.ts";
+import { DRAFT_SCHEMA, draftFromJson, requestFor } from "../src/intake.ts";
 
 const FRIES = 931619776995170;
 const CREAM = 2210000000000001;
@@ -16,7 +16,7 @@ const INGREDIENTS = [
 
 /** What the review selects for one line of a model answer. */
 function matched(
-  ingredient_id: number | null,
+  ingredient_id: number | null | undefined,
   ingredient_name: string,
   ingredients = INGREDIENTS,
 ): number | null {
@@ -73,4 +73,16 @@ test("of two names differing by capitals, the one chosen is kept", () => {
   ];
   assert.equal(matched(1, "nakki", twins), 1);
   assert.equal(matched(2, "nakki", twins), 2);
+});
+
+test("an answer with names only is accepted and matched", () => {
+  assert.equal(matched(undefined, "ranskankerma"), CREAM);
+  assert.equal(matched(undefined, "tuorejuusto"), null);
+});
+
+test("the model is shown names and never an id", () => {
+  const request = requestFor({ route: "pasted", text: "Kranssi" }, INGREDIENTS);
+  assert.match(request.system, /ranskankerma\nranskanperunat \(esim\. tikkuperunat\)/);
+  assert.doesNotMatch(request.system, /ingredient_id|931619776995170/);
+  assert.doesNotMatch(JSON.stringify(DRAFT_SCHEMA), /ingredient_id/);
 });
