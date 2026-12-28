@@ -45,6 +45,14 @@ GET form on Enter — so the amounts change at once with no script. A part's
 page has no add button — a part is cooked as part of its dish. Tests choose a
 size with `tests/support/blocks.ts::chooseSize` and add with `addAtSize`.
 
+The recipe list adds too: each row of `/recipes` ends in **＋**
+(`recipes.ts::cookListButton`), which puts the dish on the list at the
+household's default size and turns into **✓** without leaving the page
+(`src/client/recipe-browser.ts::addInPlace`). **✓** links to the dish's
+`/batches/:id`. The buttons use the `form` attribute to belong to a form
+outside the bulk one, so they never post its ticks. Without script ＋ is the
+recipe page's own post and lands on `/`.
+
 The calendar's screens — the week, `/picker`, the day move — are gone, along
 with their styles and their inline scroll-to-today script. `/` ignores a
 leftover `?week=`.

@@ -39,8 +39,8 @@ export async function cookListScreen(
       ${dishes.length === 0
         ? html`<div class="nothing">
             <p class="empty">
-              Listalla ei ole vielä mitään. Lisää ruoka listalle sen reseptin
-              sivulta.
+              Listalla ei ole vielä mitään. Lisää ruoka listalle
+              reseptien ＋-painikkeesta.
             </p>
             <p><a class="button" href="/recipes">Selaa reseptejä</a></p>
           </div>`
