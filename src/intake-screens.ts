@@ -3,6 +3,7 @@ import { boxKind, withoutLinks } from "./intake-box.ts";
 import intakeClient from "./generated/intake.ts";
 import { html, page, raw, type Raw, saveBar } from "./html.ts";
 import { encodeDraftRefs } from "./ingredient-refs.ts";
+import { matchIngredients } from "./ingredient-match.ts";
 import { ingredientsFor, type IngredientSummary } from "./ingredients.ts";
 import {
   createIntakeJob,
@@ -614,10 +615,13 @@ export async function intakeJobReviewScreen(
       ? null
       : await findRecipe(env.DB, member.householdId, target.id);
     if (target !== null && current === null) return intakeNotFound(member);
-    const parsed = draftFromJson(
-      job.draftJson,
-      target === null ? source : { route: "pasted", text: target.sourceText },
-      STRUCTURED_BY,
+    const parsed = matchIngredients(
+      draftFromJson(
+        job.draftJson,
+        target === null ? source : { route: "pasted", text: target.sourceText },
+        STRUCTURED_BY,
+      ),
+      ingredients,
     );
     const draft = target === null ? parsed : proposalForRecipe(parsed, target);
     return page(
@@ -677,7 +681,10 @@ export async function correctScreen(
   ]);
 
   try {
-    const draft = draftFromJson(json, source, STRUCTURED_BY);
+    const draft = matchIngredients(
+      draftFromJson(json, source, STRUCTURED_BY),
+      ingredients,
+    );
     return page(
       "Tarkista resepti",
       correctionForm(draft, ingredients, vocabulary, route, address),
