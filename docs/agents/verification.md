@@ -104,6 +104,10 @@ request and is the thing that has to be green before a merge. Opening a pull
 request without the full local run is not skipping verification; it is running
 it once instead of twice.
 
+Before running Playwright shards side by side here, give each its own worktree,
+home folder, port (`PLAYWRIGHT_PORT`) and debug port, and check that no shard's
+file list is empty (`npx playwright test --list --shard=1/4`).
+
 ## After a review fixes something
 
 A review pass — `review-fix-pr`, `code-review`, or a person — reruns validation
