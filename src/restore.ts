@@ -272,6 +272,11 @@ function validateRelationships(snapshot: BackupSnapshot): void {
     "recipe_ingredient_product",
   );
   uniqueIntegerKey(
+    snapshot.tables.recipe_ingredient_omission,
+    "id",
+    "recipe_ingredient_omission",
+  );
+  uniqueIntegerKey(
     snapshot.tables.s_ostoslista_sent_note,
     "id",
     "s_ostoslista_sent_note",
@@ -313,6 +318,11 @@ function validateRelationships(snapshot: BackupSnapshot): void {
     snapshot.tables.recipe_ingredient_product,
     ["household_id", "recipe_id", "ingredient_id"],
     "recipe ingredient product",
+  );
+  uniqueComposite(
+    snapshot.tables.recipe_ingredient_omission,
+    ["household_id", "recipe_id", "ingredient_id"],
+    "recipe ingredient omission",
   );
   // One outstanding note per shopping row, as the schema says (#244).
   uniqueComposite(
@@ -423,6 +433,12 @@ function validateRelationships(snapshot: BackupSnapshot): void {
       ingredientIds,
       "recipe_ingredient_product.ingredient_id",
     );
+  }
+  for (const row of snapshot.tables.recipe_ingredient_omission) {
+    const table = "recipe_ingredient_omission";
+    requireReference(row, "household_id", householdIds, `${table}.household_id`);
+    requireReference(row, "recipe_id", recipeIds, `${table}.recipe_id`);
+    requireReference(row, "ingredient_id", ingredientIds, `${table}.ingredient_id`);
   }
   for (const row of snapshot.tables.s_ostoslista_sent_note) {
     requireReference(

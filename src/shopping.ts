@@ -74,6 +74,8 @@ export interface ShoppingLine extends Measurement {
    * buy one ingredient too few.
    */
   phase: RecipePhase;
+  /** This household always leaves the line out of this recipe (#382). */
+  omitted?: boolean;
   ingredientId: number;
   ingredientName: string;
   /** What this ingredient can be bought as, in the order they were added. */
@@ -167,8 +169,11 @@ export function shoppingList(lines: ShoppingLine[]): ShoppingItem[] {
   // options a cook reads in different sections are two lines rather than a
   // choice. That last one is the same question `recipe-save.ts` refuses to let
   // a group cross, so this can only ever agree with the screen.
+  //
+  // Lines the household leaves out go first (#382), so nothing is bought for
+  // them whoever asks for a list.
   const buying = chosenAlternatives(
-    lines,
+    lines.filter((line) => line.omitted !== true),
     (line) =>
       `${line.batchId}:${line.sourceRecipeId}:${phaseBucket(line.phase)}`,
   );
@@ -253,6 +258,25 @@ export function shoppingList(lines: ShoppingLine[]): ShoppingItem[] {
         a.name.localeCompare(b.name, "fi") ||
         (a.recipeTitle ?? "").localeCompare(b.recipeTitle ?? "", "fi"),
     );
+}
+
+/** What one dish leaves out of the list, named once each (#382). */
+export interface LeftOut {
+  recipeId: number;
+  title: string;
+  names: string[];
+}
+
+export function leftOutByDish(lines: readonly ShoppingLine[]): LeftOut[] {
+  const dishes = new Map<number, LeftOut>();
+  for (const line of lines) {
+    if (line.omitted !== true) continue;
+    const dish = dishes.get(line.recipeId) ??
+      { recipeId: line.recipeId, title: line.batchTitle, names: [] };
+    if (!dish.names.includes(line.ingredientName)) dish.names.push(line.ingredientName);
+    dishes.set(line.recipeId, dish);
+  }
+  return [...dishes.values()];
 }
 
 /**
@@ -604,6 +628,7 @@ interface LineRow {
   source_line: string;
   alternative_group: number | null;
   phase: string | null;
+  omitted: number;
 }
 
 /**
@@ -650,7 +675,13 @@ export async function shoppingLinesFor(
               ingredient.name AS ingredient_name,
               ingredient_line.source_line,
               ingredient_line.alternative_group,
-              ingredient_line.phase
+              ingredient_line.phase,
+              EXISTS (
+                SELECT 1 FROM recipe_ingredient_omission AS omission
+                 WHERE omission.household_id = planned_batch.household_id
+                   AND omission.recipe_id = source.id
+                   AND omission.ingredient_id = ingredient.id
+              ) AS omitted
          FROM planned_batch
          JOIN recipe AS dish
            ON dish.id = planned_batch.recipe_id
@@ -703,6 +734,7 @@ export async function shoppingLinesFor(
     sourceRecipeId: row.source_recipe_id,
     alternativeGroup: alternativeGroup(row.alternative_group),
     phase: recipePhase(row.phase),
+    omitted: row.omitted !== 0,
     ingredientId: row.ingredient_id,
     ingredientName: row.ingredient_name,
     products: products.get(row.ingredient_id) ?? [],

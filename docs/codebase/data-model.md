@@ -650,7 +650,8 @@ currently `household`, `member`, `intake_job`, `member_invitation`, `ingredient`
 `batch_occurrence`, `pantry_entry`, `recipe_preference`, `ingredient_product`,
 `recipe_ingredient_product`, — proposed by #196 — `recipe_category`, —
 proposed by #199 — `category`, and — proposed by #244 —
-`s_ostoslista_sent_note`, and — #358 — `s_ostoslista_sent_item`.
+`s_ostoslista_sent_note`, — #358 — `s_ostoslista_sent_item`, and — #382 —
+`recipe_ingredient_omission`.
 `scripts/check-backup-schema.ts` fails the build if the live migrated tables
 and `BACKUP_TABLES` disagree; that diff *is* the check, there is no separate
 "did you forget the new table" step.

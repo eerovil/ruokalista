@@ -63,6 +63,7 @@ import {
   saveRecipeProductForm,
 } from "./recipe-products.ts";
 import {
+  omitIngredientForm,
   preferredMultiplierForm,
   publishForm,
   resetCookCountForm,
@@ -125,6 +126,7 @@ import {
   removeProductForm,
   saveProductForm,
   sendShoppingListForm,
+  shoppingOmitForm,
   shoppingPantryForm,
   shoppingScreen,
 } from "./shopping-screens.ts";
@@ -163,6 +165,7 @@ const router = new Router()
   .post("/batches/:id/delete", requireMemberScreen(removeListedForm))
   .get("/ostoslista", requireMemberScreen(shoppingScreen))
   .post("/ostoslista/kaappi", requireMemberScreen(shoppingPantryForm))
+  .post("/ostoslista/jata-pois", requireMemberScreen(shoppingOmitForm))
   .post("/ostoslista/laheta", requireMemberScreen(sendShoppingListForm))
   .get("/ostoslista/tuote", requireMemberScreen(productSearchScreen))
   .post("/ostoslista/tuote", requireMemberScreen(saveProductForm))
@@ -192,6 +195,7 @@ const router = new Router()
   .get("/recipes/:id/edit", requireMemberScreen(editorScreen))
   .post("/recipes/:id", requireMemberScreen(saveEditForm))
   .post("/recipes/:id/kerroin", requireMemberScreen(preferredMultiplierForm))
+  .post("/recipes/:id/pois", requireMemberScreen(omitIngredientForm))
   .post("/recipes/:id/kokattu/nollaa", requireMemberScreen(resetCookCountForm))
   .post("/recipes/:id/kokattaviin", requireMemberScreen(addToCookListForm))
   .post("/recipes/:id/image", requireMemberScreen(uploadRecipeImageForm))

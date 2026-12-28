@@ -720,6 +720,25 @@ publisher has no more say over another household's number than the other way
 round. Under the proposal, a blank box and Tallenna clears it — the absence of
 a row is "no particular default", the same shape the cupboard uses.
 
+### What the kitchen leaves out (issue #382)
+
+`recipe_ingredient_omission` (`src/recipe-omission.ts`) is the same kind of row:
+one household's habit of leaving an ingredient out of one recipe. The tick on
+the recipe page's ingredient row writes it, and so does **Jätä aina pois** on
+the shopping row's sheet. The recipe is never changed, so the editor, the
+prompt edit and `/api/recipes/:id` still read it as written.
+
+- `recipe_id` is the row the line is on, the dish **or** one part, so sugar can
+  go from the cream and stay in the base. `recipe_ingredient_product` is keyed
+  by the dish instead; do not copy that key here.
+- Keyed by ingredient, because a save rewrites the lines. A mark for an
+  ingredient no longer in the recipe does nothing until it returns.
+- A choice ("voi tai margariini") goes as a whole. Marking only the first
+  option would make the shopping list buy the second.
+- `shoppingList` drops omitted lines itself, and the screen names them under
+  **Jätetään aina pois**. Cast gets `withoutOmitted(recipe, …)`. A step's
+  sentence is never rewritten: a linked mention is struck through.
+
 ## Scaling
 
 Issue #165 proposes replacing the portion count with a **multiplier**, and this

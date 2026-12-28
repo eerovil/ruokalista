@@ -32,6 +32,7 @@ const TABLES: readonly BackupTableName[] = [
   "recipe_preference",
   "ingredient_product",
   "recipe_ingredient_product",
+  "recipe_ingredient_omission",
   "s_ostoslista_sent_note",
   "s_ostoslista_sent_item",
   "recipe_image_cleanup",
@@ -481,6 +482,9 @@ async function validSnapshot() {
         package_quantity: 250,
         package_unit: "ml",
       },
+    ],
+    recipe_ingredient_omission: [
+      { id: 1, household_id: 1, recipe_id: 1, ingredient_id: 1, created_at: "2026-08-25 00:00:00" },
     ],
     recipe_image_cleanup: [{
       image_key: "recipes/1/999/deleted.png",

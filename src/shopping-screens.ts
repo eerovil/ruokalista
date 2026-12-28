@@ -31,6 +31,13 @@ import {
   savedProductJson,
   type PickerRoutes,
 } from "./product-picker.ts";
+import {
+  OmissionRefused,
+  omissionsFor,
+  omissionsForBought,
+  setOmitted,
+} from "./recipe-omission.ts";
+import { findReadableRecipe } from "./recipe-read.ts";
 import type { RouteContext } from "./router.ts";
 import { formatMultiplier } from "./scaling.ts";
 import { forgetSentNoteWordsStatement } from "./s-ostoslista-notes.ts";
@@ -57,10 +64,12 @@ import {
   AMOUNT_IN_RECIPE,
   groupByRecipe,
   isRowKey,
+  leftOutByDish,
   shoppingLinesFor,
   shoppingList,
   splitByExcluded,
   type ShoppingGroup,
+  type LeftOut,
   type ShoppingItem,
 } from "./shopping.ts";
 
@@ -190,6 +199,7 @@ export async function shoppingScreen(
           : html`${externalSendPanel(buy, selection, external)}
               ${groupingPills(selection)}
               ${sections(listed, atHome, selected, selection, external)}
+              ${leftOutNote(state.leftOut)}
               ${external ? currentListPanel() : ""}
               ${KEEP_PLACE}
               <script>${raw(shoppingRows)}</script>`}
@@ -212,6 +222,8 @@ interface ShoppingState {
   listed: ShoppingItem[];
   buy: ShoppingItem[];
   atHome: ShoppingItem[];
+  /** What the dishes' own recipes always leave out (#382). */
+  leftOut: LeftOut[];
 }
 
 /** Recompute every mutation target from this household's to-do list + pantry. */
@@ -263,6 +275,7 @@ async function shoppingState(
     listed: split.buy,
     buy,
     atHome: split.atHome,
+    leftOut: leftOutByDish(lines),
   };
 }
 
@@ -928,6 +941,40 @@ export async function shoppingPantryForm(
 }
 
 /**
+ * `POST /ostoslista/jata-pois` — always leave a row's ingredient out of one
+ * dish (#382), parts and all, since the row adds those together.
+ */
+export async function shoppingOmitForm(
+  ctx: RouteContext,
+  member: Member,
+): Promise<Response> {
+  const { DB } = ctx.env;
+  const form = await ctx.request.formData();
+  const recipe = await findReadableRecipe(DB, member.householdId, Number(form.get("resepti")));
+  const url = selectionUrl(form, ctx.url);
+
+  try {
+    if (recipe === null) throw new OmissionRefused("Reseptiä ei löytynyt.");
+    const omitted = await omissionsFor(DB, member.householdId, recipe);
+    await setOmitted(
+      DB,
+      member.householdId,
+      recipe,
+      omissionsForBought(recipe, omitted, Number(form.get("aines"))),
+      true,
+    );
+  } catch (error) {
+    if (!(error instanceof OmissionRefused)) throw error;
+    return shoppingScreen({ ...ctx, url }, member, error.message);
+  }
+
+  return new Response(null, {
+    status: 303,
+    headers: { Location: `${url.pathname}${url.search}` },
+  });
+}
+
+/**
  * The selection the form carried, re-serialised from integers we checked
  * ourselves. Nothing the browser sent is echoed into the redirect as-is.
  */
@@ -1173,6 +1220,23 @@ function excludedNote(hidden: boolean): Raw {
   </p>`;
 }
 
+/**
+ * What the household always leaves out of these dishes (#382), so a row that
+ * is not here is not mistaken for one the list forgot. The dish's page is
+ * where it is put back.
+ */
+function leftOutNote(leftOut: LeftOut[]): Raw {
+  if (leftOut.length === 0) return html``;
+  return html`<h2 class="shopping-section">Jätetään aina pois</h2>
+    <ul class="shopping-left-out">
+      ${leftOut.map(
+        (dish) => html`<li>
+          <a href="/recipes/${dish.recipeId}">${dish.title}</a>: ${dish.names.join(", ")}
+        </li>`,
+      )}
+    </ul>`;
+}
+
 /** The rows to buy: one list by ingredient name, or a section per dish. */
 function buyArea(
   listed: ShoppingItem[],
@@ -1300,6 +1364,7 @@ function itemList(
             </ul>
             ${externalProductBlock(item, selection, excluded, kind, external)}
             ${pantryButton(item, selection, kind === "pantry")}
+            ${kind === "buy" ? omitButtons(item, selection) : ""}
           </div>
         </div>
         ${excludeTick(item, selection, kind, excluded)}
@@ -1783,6 +1848,25 @@ function pantryButton(
       ${inPantry ? "Poista kaapista" : "Löytyy jo kaapista"}
     </button>
   </form>`;
+}
+
+/**
+ * "Never in this dish" (#382), one button per dish the row was added up from:
+ * the same mark as the tick on the recipe's own page.
+ */
+function omitButtons(item: ShoppingItem, selection: Selection): Raw {
+  return html`${item.recipes.map(
+    (dish) => html`<form
+      method="post"
+      action="/ostoslista/jata-pois"
+      class="inline omit-action"
+    >
+      <input type="hidden" name="aines" value="${item.ingredientId}" />
+      <input type="hidden" name="resepti" value="${dish.id}" />
+      ${selectionFields(selection)}
+      <button type="submit">Jätä aina pois: ${dish.title}</button>
+    </form>`,
+  )}`;
 }
 
 /**
