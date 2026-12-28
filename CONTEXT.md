@@ -129,6 +129,13 @@ shopping list buys. Proposed by #183; see
 [ADR-0010](docs/adr/0010-an-alternative-is-a-line-not-a-substitution-rule.md).
 _Avoid_: Substitution, substitute, equivalence, swap, variant
 
+**Left-out ingredient** (*aina pois*):
+An ingredient this household never puts in this recipe. It is the kitchen's own
+habit, like its default multiplier: the recipe keeps the line, and no other
+household sees the mark. Not the cupboard ("we have this at home") and not the
+shopping list's tick ("not on this list").
+_Avoid_: Excluded, removed, hidden
+
 **Ingredient**:
 A shared record for one foodstuff, referred to by every line that uses it. No
 new one exists until a human has approved it, which is what keeps "purjo" and

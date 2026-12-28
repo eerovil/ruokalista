@@ -88,6 +88,12 @@ export function migratedDatabase(): FakeD1 {
 
       run: async () => {
         subrequests += 1;
+        // D1 answers a SELECT with its rows here too, which is how a batch of
+        // reads gets them.
+        if (/^\s*SELECT\b/i.test(text)) {
+          const results = sql.prepare(text).all(...values);
+          return { results, success: true, meta: { changes: 0, last_row_id: 0 } };
+        }
         const changes = sql.prepare(text).run(...values);
         return {
           results: [],

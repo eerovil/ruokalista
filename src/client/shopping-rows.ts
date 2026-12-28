@@ -216,6 +216,15 @@ var PANTRY_LIST = "loytyy";
       foot.appendChild(home);
     }
 
+    // Never in this dish again, one button per dish the row came from (#382).
+    var omits = item.querySelectorAll<HTMLFormElement>(".row-data form.omit-action");
+    for (var one = 0; one < omits.length; one += 1) {
+      var line = make("div", "s-sheet-foot-line is-omit");
+      line.appendChild(proxy(omits[one]!));
+      if (one === 0) line.appendChild(make("span", "meta", "Muistetaan jatkossakin. Palautus reseptin sivulta."));
+      foot.appendChild(line);
+    }
+
     // A product chosen for one dish only says so, and can be undone (#358).
     var own = item.querySelector<HTMLElement>(".row-data .s-shopping-product[data-oma-resepti]");
     var undo = own ? own.querySelector<HTMLFormElement>(".s-product-sizes form") : null;

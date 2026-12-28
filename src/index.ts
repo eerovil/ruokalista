@@ -126,6 +126,7 @@ import {
   removeProductForm,
   saveProductForm,
   sendShoppingListForm,
+  shoppingOmitForm,
   shoppingPantryForm,
   shoppingScreen,
 } from "./shopping-screens.ts";
@@ -164,6 +165,7 @@ const router = new Router()
   .post("/batches/:id/delete", requireMemberScreen(removeListedForm))
   .get("/ostoslista", requireMemberScreen(shoppingScreen))
   .post("/ostoslista/kaappi", requireMemberScreen(shoppingPantryForm))
+  .post("/ostoslista/jata-pois", requireMemberScreen(shoppingOmitForm))
   .post("/ostoslista/laheta", requireMemberScreen(sendShoppingListForm))
   .get("/ostoslista/tuote", requireMemberScreen(productSearchScreen))
   .post("/ostoslista/tuote", requireMemberScreen(saveProductForm))

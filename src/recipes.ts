@@ -1693,6 +1693,13 @@ const RECIPE_VIEW_STYLE = html`<style>
   .omit-form .row-tick { min-height: var(--tap-compact); padding: 0;
     background: none; border: 0; cursor: pointer; }
   .omit-form .row-tick:focus-visible { outline: 2px solid var(--accent); }
+  /* Says what the boxes are, over their column; each has its own label too. */
+  .ingredients-heading { display: flex; justify-content: space-between; }
+  .ingredients-heading::after { content: "Jätä pois"; font-size: .8rem;
+    text-transform: none; letter-spacing: 0; font-weight: 400; }
+  /* A round of product mapping needs the row's width (#305). */
+  .recipe-view:has(.product-picks:checked) .omit-form,
+  .recipe-view:has(.product-picks:checked) .ingredients-heading::after { display: none; }
   .omit-form .is-sending { opacity: .5; }
   .is-omitted { color: var(--muted); text-decoration: line-through; }
   .is-left-out .source { text-decoration: line-through; }

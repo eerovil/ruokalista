@@ -1241,7 +1241,12 @@ const STYLES = `
   .s-sheet-foot { margin: 1.2rem 0 0; padding: .8rem 0 calc(1rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--edge); display: grid; gap: .6rem; }
   .s-sheet-foot-line { display: flex; align-items: center; gap: .7rem; }
+  .s-sheet-foot-line + .s-sheet-foot-line { margin-top: .5rem; }
   .s-sheet-foot-line .pantry-action { margin: 0; flex: none; }
+  /* A dish's name is as long as it is, so its button has a line to itself. */
+  .s-sheet-foot-line.is-omit { flex-wrap: wrap; gap: .2rem .7rem; }
+  .s-sheet-foot-line .omit-action { margin: 0; flex: 0 0 100%; }
+  .s-sheet-foot-line .omit-action button { white-space: normal; text-align: left; }
   .s-sheet-foot-line button { min-height: 2.2rem; font-size: .85rem; padding: .2rem .8rem;
     border-radius: 2rem; white-space: nowrap; }
   .s-sheet-foot-line .meta { font-size: .8rem; }
