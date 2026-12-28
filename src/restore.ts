@@ -319,12 +319,12 @@ function validateRelationships(snapshot: BackupSnapshot): void {
     ["household_id", "recipe_id", "ingredient_id"],
     "recipe ingredient product",
   );
-  // One outstanding note per shopping row, as the schema says (#244).
   uniqueComposite(
     snapshot.tables.recipe_ingredient_omission,
     ["household_id", "recipe_id", "ingredient_id"],
     "recipe ingredient omission",
   );
+  // One outstanding note per shopping row, as the schema says (#244).
   uniqueComposite(
     snapshot.tables.s_ostoslista_sent_note,
     ["household_id", "row_key"],
