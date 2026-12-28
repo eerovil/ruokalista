@@ -133,6 +133,12 @@ export const BACKUP_TABLES = [
     targetStart: "empty",
   },
   {
+    name: "recipe_ingredient_omission",
+    orderBy: "id",
+    restoreAfter: ["household", "recipe", "ingredient"],
+    targetStart: "empty",
+  },
+  {
     // What this app last sent the S-list as free text (#244). Small, but it is
     // the only record of which rows out there are this app's to delete.
     name: "s_ostoslista_sent_note",

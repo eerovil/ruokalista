@@ -52,6 +52,11 @@ try {
     "INSERT INTO recipe_image_cleanup (image_key, household_id, queued_at, last_attempt_at) VALUES ('recipes/1/999/deleted.png', 1, '2026-08-25 12:00:00.000', '2026-08-25 12:01:00.000')",
   ]);
 
+  runWrangler([
+    "d1", "execute", database, "--local", "--persist-to", sourceState, "--command",
+    "INSERT INTO recipe_ingredient_omission (id, household_id, recipe_id, ingredient_id, created_at) VALUES (1, 2, 1, 4, '2026-08-25 12:00:00')",
+  ]);
+
   const snapshot = await captureSnapshot(sourceState);
   writeFileSync(snapshotPath, `${canonicalJson(snapshot)}\n`, { encoding: "utf8", mode: 0o600 });
 
@@ -151,6 +156,11 @@ try {
     override.ean !== "6415712506049"
   ) {
     throw new Error("round-trip did not preserve the recipe's own product");
+  }
+  // Household 2's own mark on household 1's recipe (#382).
+  const omission = target.recipe_ingredient_omission[0];
+  if (omission?.household_id !== 2 || omission.recipe_id !== 1 || omission.ingredient_id !== 4) {
+    throw new Error("round-trip did not preserve the left-out ingredient");
   }
   // #244: the only record of which S-list text rows are this app's to delete.
   // Lose it in a restore and every one of them is stranded on the phone.

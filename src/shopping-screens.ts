@@ -57,10 +57,12 @@ import {
   AMOUNT_IN_RECIPE,
   groupByRecipe,
   isRowKey,
+  leftOutByDish,
   shoppingLinesFor,
   shoppingList,
   splitByExcluded,
   type ShoppingGroup,
+  type LeftOut,
   type ShoppingItem,
 } from "./shopping.ts";
 
@@ -190,6 +192,7 @@ export async function shoppingScreen(
           : html`${externalSendPanel(buy, selection, external)}
               ${groupingPills(selection)}
               ${sections(listed, atHome, selected, selection, external)}
+              ${leftOutNote(state.leftOut)}
               ${external ? currentListPanel() : ""}
               ${KEEP_PLACE}
               <script>${raw(shoppingRows)}</script>`}
@@ -212,6 +215,8 @@ interface ShoppingState {
   listed: ShoppingItem[];
   buy: ShoppingItem[];
   atHome: ShoppingItem[];
+  /** What the dishes' own recipes always leave out (#382). */
+  leftOut: LeftOut[];
 }
 
 /** Recompute every mutation target from this household's to-do list + pantry. */
@@ -263,6 +268,7 @@ async function shoppingState(
     listed: split.buy,
     buy,
     atHome: split.atHome,
+    leftOut: leftOutByDish(lines),
   };
 }
 
@@ -1171,6 +1177,23 @@ function excludedNote(hidden: boolean): Raw {
     S-ostoslistaan. Tämä ei kerro mitään <a href="/kaappi">kaapista</a>, ja
     seuraava lista laskee ne taas mukaan.
   </p>`;
+}
+
+/**
+ * What the household always leaves out of these dishes (#382), so a row that
+ * is not here is not mistaken for one the list forgot. The dish's page is
+ * where it is put back.
+ */
+function leftOutNote(leftOut: LeftOut[]): Raw {
+  if (leftOut.length === 0) return html``;
+  return html`<h2 class="shopping-section">Jätetään aina pois</h2>
+    <ul class="shopping-left-out">
+      ${leftOut.map(
+        (dish) => html`<li>
+          <a href="/recipes/${dish.recipeId}">${dish.title}</a>: ${dish.names.join(", ")}
+        </li>`,
+      )}
+    </ul>`;
 }
 
 /** The rows to buy: one list by ingredient name, or a section per dish. */

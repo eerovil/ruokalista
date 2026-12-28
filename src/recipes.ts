@@ -71,6 +71,7 @@ import {
   type RecipeSharingState,
   type SharingDraft,
 } from "./recipe-publish.ts";
+import { omissionKey, omissionsFor, withoutOmitted } from "./recipe-omission.ts";
 import { preferredMultiplierFor, preferredMultipliers } from "./recipe-preference.ts";
 import {
   findReadableRecipe,
@@ -576,7 +577,7 @@ export async function renderRecipe(
   external = false,
 ): Promise<Response> {
   const owned = recipe.householdId === member.householdId;
-  const [preference, sharing, vocabulary, products, cooked, cookedEverywhere] = await Promise.all([
+  const [preference, sharing, vocabulary, products, cooked, cookedEverywhere, omitted] = await Promise.all([
     preferredMultiplierFor(db, member.householdId, recipe.id),
     owned && recipe.parentId === null
       ? recipeSharingState(db, member.householdId, recipe.id, sharingDraft)
@@ -591,6 +592,7 @@ export async function renderRecipe(
     recipe.parentId === null
       ? everyoneRecordFor(db, member.householdId, recipe.id)
       : Promise.resolve(NOBODY_COOKED),
+    omissionsFor(db, member.householdId, recipe),
   ]);
 
   // The page opens at the household's own size for the dish (#364), so what
@@ -608,6 +610,7 @@ export async function renderRecipe(
       products,
       cooked,
       cookedEverywhere,
+      omitted,
     }, castApplicationId),
     "recipes",
     member,
@@ -620,6 +623,7 @@ function stepText(
   lines: readonly RecipeLine[],
   amounts: Map<number, string>,
   idPrefix: string,
+  isOmitted: (ingredientId: number) => boolean,
 ): Raw {
   const segments = resolveMentions(step.text, step.refs);
   if (segments.every((segment) => segment.kind === "text")) {
@@ -637,6 +641,10 @@ function stepText(
       return html`<span class="mention-group"
         >${segment.text} <span class="mention-group-list">(${list})</span></span
       >`;
+    }
+
+    if (isOmitted(segment.ingredientId)) {
+      return html`<s class="is-omitted">${segment.text}</s>`;
     }
 
     const amount = amounts.get(segment.ingredientId) ?? "";
@@ -724,6 +732,45 @@ function phaseFilter<T extends { phase: RecipePhase }>(
 }
 
 /**
+ * The tick that leaves a row's ingredient out of this recipe for good, or puts
+ * it back (#382). The same box as the shopping list's, which means the same
+ * thing for one list. A whole choice ("voi tai margariini") is one row and
+ * goes as one.
+ */
+function omitTick(
+  dish: Recipe,
+  recipe: Recipe,
+  options: readonly RecipeLine[],
+  multiplier: number,
+  omitted: boolean,
+): Raw {
+  const name = options.map((line) => line.ingredient).join(` ${ALTERNATIVE_WORD} `);
+  const label = omitted
+    ? `Ota ${name} takaisin tähän reseptiin`
+    : `Jätä ${name} aina pois tästä reseptistä`;
+  return html`<form
+    method="post"
+    action="/recipes/${dish.id}/pois"
+    class="omit-form"
+    id="pois-${recipe.id}-${options[0]!.position}"
+  >
+    <input type="hidden" name="resepti" value="${recipe.id}" />
+    <input type="hidden" name="rivi" value="${options[0]!.position}" />
+    <input type="hidden" name="kerroin" value="${String(multiplier)}" />
+    <input type="hidden" name="toiminto" value="${omitted ? "palauta" : "jata"}" />
+    ${options.map(
+      (line) => html`<input type="hidden" name="aines" value="${line.ingredientId}" />`,
+    )}
+    <button
+      type="submit"
+      class="${omitted ? "row-tick is-on" : "row-tick"}"
+      aria-label="${label}"
+      title="${label}"
+    ></button>
+  </form>`;
+}
+
+/**
  * One recipe's ingredient lines — the dish's own or one part's — as a list.
  * `recipe` is the row's own recipe row, which is half of what names a line
  * for the product picker.
@@ -733,11 +780,16 @@ function ingredientList(
   lines: Recipe["lines"],
   multiplier: number,
   picker: RecipePicker | null,
+  dish: Recipe,
+  omitted: ReadonlySet<string>,
 ): Raw {
+  const isOmitted = (line: RecipeLine) =>
+    omitted.has(omissionKey(recipe.id, line.ingredientId));
   if (lines.length === 0) return raw("");
   return html`<ul class="lines recipe-ingredients">
             ${alternativeSets(lines).map((set) => {
               const shown = set.options[0]!;
+              const allOmitted = set.options.every(isOmitted);
               const shared = sharedSource(set.options, (line) =>
                 sourceWorthShowing(line, multiplier),
               );
@@ -753,9 +805,9 @@ function ingredientList(
                     { ownerId: recipe.id, line: shown },
                   );
               return html`<li
-                class="${set.group === null
-                  ? "recipe-ingredient"
-                  : "recipe-ingredient is-alternative"}"
+                class="recipe-ingredient${set.group === null
+                  ? ""
+                  : " is-alternative"}${allOmitted ? " is-left-out" : ""}"
                 ${subject === null ? "" : pickerRowAttributes(picker!, subject)}
               >
                 <span class="recipe-product-slot shopping-thumb" aria-hidden="true">
@@ -779,10 +831,10 @@ function ingredientList(
                     return html`${index === 0
                       ? ""
                       : html` <span class="alt-or">${ALTERNATIVE_WORD}</span> `}
-                    ${amount === ""
+                    <span class="${isOmitted(line) ? "is-omitted" : ""}">${amount === ""
                       ? ""
                       : html`<span class="amount">${amount}</span> `}
-                    ${line.ingredient}
+                    ${line.ingredient}</span>
                     ${shared === "" && sourceWorthShowing(line, multiplier)
                       ? html`<span class="source">${line.sourceLine}</span>`
                       : ""}`;
@@ -796,6 +848,7 @@ function ingredientList(
                   : productBlock(subject, recipeRoutes(picker!.dish, multiplier), {
                       compact: true,
                     })}
+                ${omitTick(dish, recipe, set.options, multiplier, allOmitted)}
               </li>`;
             })}
           </ul>`;
@@ -807,13 +860,17 @@ function stepList(
   steps: Recipe["steps"],
   multiplier: number,
   bucket: string,
+  omitted: ReadonlySet<string>,
 ): Raw {
   if (steps.length === 0) return raw("");
-  const amounts = amountsByIngredient(recipe.lines, multiplier);
+  const isOmitted = (ingredientId: number) =>
+    omitted.has(omissionKey(recipe.id, ingredientId));
+  const lines = recipe.lines.filter((line) => !isOmitted(line.ingredientId));
+  const amounts = amountsByIngredient(lines, multiplier);
   return html`<ol class="steps recipe-method">
             ${steps.map(
               (step, index) => html`<li>
-                ${stepText(step, recipe.lines, amounts, `m${recipe.id}${bucket}${index}`)}
+                ${stepText(step, lines, amounts, `m${recipe.id}${bucket}${index}`, isOmitted)}
               </li>`,
             )}
           </ol>`;
@@ -832,6 +889,7 @@ function cooking(
   multiplier: number,
   picker: RecipePicker | null,
   reveal: RevealSlot | null,
+  omitted: ReadonlySet<string>,
 ): Raw {
   const parted = recipe.parts.length > 0;
   const before = parted ? phaseFilter(recipe.steps, [null, "before_parts"]) : recipe.steps;
@@ -849,36 +907,36 @@ function cooking(
     ${hasLines
       ? html`<div class="recipe-ingredients-column">
           <h3 class="ingredients-heading">Ainekset</h3>
-          ${ingredientList(recipe, linesBefore, multiplier, picker)}
+          ${ingredientList(recipe, linesBefore, multiplier, picker, recipe, omitted)}
           ${recipe.parts.map((part) => part.lines.length === 0
             ? ""
             : html`<section class="part">
                 <h2>${part.title}</h2>
-                ${ingredientList(part, part.lines, multiplier, picker)}
+                ${ingredientList(part, part.lines, multiplier, picker, recipe, omitted)}
               </section>`)}
           ${linesAfter.length === 0
             ? ""
             : html`<section class="part-finish-lines">
                 <h2>Lopuksi</h2>
-                ${ingredientList(recipe, linesAfter, multiplier, picker)}
+                ${ingredientList(recipe, linesAfter, multiplier, picker, recipe, omitted)}
               </section>`}
         </div>`
       : ""}
     ${hasSteps
       ? html`<div class="recipe-method-column">
           ${methodHeading(reveal)}
-          ${stepList(recipe, before, multiplier, "a")}
+          ${stepList(recipe, before, multiplier, "a", omitted)}
           ${recipe.parts.map((part) => part.steps.length === 0
             ? ""
             : html`<section class="part-method">
                 <h2>${part.title}</h2>
-                ${stepList(part, part.steps, multiplier, "a")}
+                ${stepList(part, part.steps, multiplier, "a", omitted)}
               </section>`)}
           ${after.length === 0
             ? ""
             : html`<section class="part-method part-finish">
                 <h2>Lopuksi</h2>
-                ${stepList(recipe, after, multiplier, "b")}
+                ${stepList(recipe, after, multiplier, "b", omitted)}
               </section>`}
         </div>`
       : ""}
@@ -921,6 +979,8 @@ interface RecipeView {
   cooked: CookRecord;
   /** Every household's cooking of the dish (#368); never for a part. */
   cookedEverywhere: EveryoneCookRecord;
+  /** What this household leaves out, as `omissionKey`s (#382). */
+  omitted: ReadonlySet<string>;
 }
 
 function recipeBody(
@@ -929,7 +989,10 @@ function recipeBody(
   view: RecipeView,
   castApplicationId?: string,
 ): Raw {
-  const canRevealAmounts = hasRevealableMention(recipe, multiplier);
+  const canRevealAmounts = hasRevealableMention(
+    withoutOmitted(recipe, view.omitted),
+    multiplier,
+  );
   const reveal: RevealSlot | null = canRevealAmounts ? { placed: false } : null;
   const picker: RecipePicker | null =
     view.products === null
@@ -964,7 +1027,7 @@ function recipeBody(
             />`
         : ""}
 
-      ${cooking(recipe, multiplier, picker, reveal)}
+      ${cooking(recipe, multiplier, picker, reveal, view.omitted)}
     </div>
 
     ${keepAwake()}
@@ -974,6 +1037,7 @@ function recipeBody(
     ${CATEGORY_STYLE}
     ${picker === null ? "" : RECIPE_PRODUCT_STYLE}
     ${canRevealAmounts ? html`<script>${raw(REVEAL_ALL_ISLAND)}</script>` : ""}
+    <script>${raw(OMIT_ISLAND)}</script>
     ${picker === null
       ? ""
       : html`${pickerSettings()}
@@ -1060,7 +1124,7 @@ function recipeTopActions(
           ${picks
             ? productPicksRow()
             : ""}
-          ${castSender(recipe, multiplier, castApplicationId)}
+          ${castSender(withoutOmitted(recipe, view.omitted), multiplier, castApplicationId)}
         </div>`
       : ""}
     ${household
@@ -1624,6 +1688,15 @@ const RECIPE_VIEW_STYLE = html`<style>
   }
   .recipe-ingredient-copy { flex: 1; min-width: 0; overflow-wrap: break-word; }
   .recipe-ingredient-copy .amount { white-space: nowrap; }
+  /* An ingredient this household leaves out (#382), and its tick. */
+  .omit-form { flex: none; margin: 0; scroll-margin-top: 40vh; }
+  .omit-form .row-tick { min-height: var(--tap-compact); padding: 0;
+    background: none; border: 0; cursor: pointer; }
+  .omit-form .row-tick:focus-visible { outline: 2px solid var(--accent); }
+  .omit-form .is-sending { opacity: .5; }
+  .is-omitted { color: var(--muted); text-decoration: line-through; }
+  .is-left-out .source { text-decoration: line-through; }
+  .is-left-out .recipe-product-thumb { opacity: .45; }
   .alt-or {
     color: var(--muted);
     font-style: italic;
@@ -1820,6 +1893,41 @@ const REVEAL_ALL_ISLAND = `
 
   for (var index = 0; index < mentions.length; index += 1) {
     mentions[index].addEventListener('change', mentionChanged);
+  }
+}());`;
+
+/**
+ * Saves a row's tick and reloads, which leaves the page where it was scrolled;
+ * the plain form post comes back with the row at the top instead. Anything but
+ * the expected redirect is handed to that form post, so a refusal is read on
+ * the page. Sending twice is safe: the form says which state it wants.
+ */
+const OMIT_ISLAND = `
+(function () {
+  var forms = document.querySelectorAll('.omit-form');
+  if (typeof window.fetch !== 'function' || typeof window.FormData !== 'function') return;
+
+  function submitted(event) {
+    var form = event.target;
+    // A page a refusal drew is a POST; reloading that would ask to resend it.
+    if (form.getAttribute('action') !== window.location.pathname + '/pois') return;
+    event.preventDefault();
+    if (form.getAttribute('data-sending')) return;
+    form.setAttribute('data-sending', '1');
+    form.querySelector('button').className += ' is-sending';
+    window.fetch(form.action, {
+      method: 'POST',
+      body: new window.FormData(form),
+      credentials: 'same-origin',
+      redirect: 'manual'
+    }).then(function (response) {
+      if (response.type === 'opaqueredirect') window.location.reload();
+      else form.submit();
+    }, function () { form.submit(); });
+  }
+
+  for (var index = 0; index < forms.length; index += 1) {
+    forms[index].addEventListener('submit', submitted);
   }
 }());`;
 

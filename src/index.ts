@@ -63,6 +63,7 @@ import {
   saveRecipeProductForm,
 } from "./recipe-products.ts";
 import {
+  omitIngredientForm,
   preferredMultiplierForm,
   publishForm,
   resetCookCountForm,
@@ -192,6 +193,7 @@ const router = new Router()
   .get("/recipes/:id/edit", requireMemberScreen(editorScreen))
   .post("/recipes/:id", requireMemberScreen(saveEditForm))
   .post("/recipes/:id/kerroin", requireMemberScreen(preferredMultiplierForm))
+  .post("/recipes/:id/pois", requireMemberScreen(omitIngredientForm))
   .post("/recipes/:id/kokattu/nollaa", requireMemberScreen(resetCookCountForm))
   .post("/recipes/:id/kokattaviin", requireMemberScreen(addToCookListForm))
   .post("/recipes/:id/image", requireMemberScreen(uploadRecipeImageForm))

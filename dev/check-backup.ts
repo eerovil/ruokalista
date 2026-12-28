@@ -266,6 +266,9 @@ function fakeDatabase(): {
         name: "Keiton oma öljy 250 ml",
       },
     ],
+    recipe_ingredient_omission: [
+      { id: 1, household_id: 1, recipe_id: 1, ingredient_id: 1 },
+    ],
     recipe_image_cleanup: [{
       image_key: "recipes/1/999/deleted.png",
       household_id: 1,

@@ -3,6 +3,7 @@ import { resetCookHistory } from "./cook-history.ts";
 import { html, page } from "./html.ts";
 import type { Member } from "./members.ts";
 import { externalClient } from "./product-picker.ts";
+import { OmissionRefused, setOmitted } from "./recipe-omission.ts";
 import {
   PreferenceRefused,
   setPreferredMultiplier,
@@ -163,6 +164,54 @@ export async function preferredMultiplierForm(
   }
 
   return seeOther(`/recipes/${recipe.id}`);
+}
+
+/**
+ * `POST /recipes/:id/pois` — always leave an ingredient out of this recipe, or
+ * put it back (#382). Any dish this household can read, since the mark is its
+ * own. `resepti` is the dish or the part the row is written on.
+ */
+export async function omitIngredientForm(
+  { env, request, params }: RouteContext,
+  member: Member,
+): Promise<Response> {
+  const recipe = await findReadableRecipe(
+    env.DB,
+    member.householdId,
+    Number(params["id"]),
+  );
+  if (recipe === null) return notFound(member);
+
+  const form = await request.formData();
+  const recipeId = Number(form.get("resepti"));
+  const multiplier = parseMultiplier(String(form.get("kerroin") ?? ""));
+
+  try {
+    await setOmitted(
+      env.DB,
+      member.householdId,
+      recipe,
+      [{ recipeId, ingredientIds: form.getAll("aines").map(Number) }],
+      form.get("toiminto") !== "palauta",
+    );
+  } catch (error) {
+    if (!(error instanceof OmissionRefused)) throw error;
+    return renderRecipe(
+      env.DB,
+      member,
+      recipe,
+      multiplier,
+      error.message,
+      env.CAST_APP_ID,
+      undefined,
+      externalClient(env, member) !== null,
+    );
+  }
+
+  const size = multiplier === null ? "" : `?multiplier=${multiplier}`;
+  return seeOther(
+    `/recipes/${recipe.id}${size}#pois-${recipeId}-${Number(form.get("rivi"))}`,
+  );
 }
 
 /**

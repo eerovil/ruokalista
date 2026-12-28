@@ -468,6 +468,8 @@ const STYLES = `
   .shopping-item.is-excluded .shopping-total { color: var(--muted); }
   .shopping-item.is-excluded .shopping-thumb img { opacity: .45; }
   .shopping-excluded-note { margin: .2rem 0 .6rem; }
+  .shopping-left-out { margin: 0 0 1rem; padding: 0; list-style: none;
+    color: var(--muted); font-size: .9rem; }
   /* By ingredient name or by dish (#318) — the same rows, read two ways. */
   .shopping-grouping { display: flex; gap: .4rem; margin: 0 0 .6rem; }
   .shopping-grouping .button {

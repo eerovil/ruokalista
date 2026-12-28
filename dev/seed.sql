@@ -10,6 +10,7 @@ DELETE FROM s_ostoslista_sent_note;
 DELETE FROM recipe_image_cleanup;
 -- #161: the two product tables go first, they point at everything below.
 DELETE FROM recipe_ingredient_product;
+DELETE FROM recipe_ingredient_omission;
 DELETE FROM ingredient_product;
 DELETE FROM intake_job;
 DELETE FROM recipe_preference;
