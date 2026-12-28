@@ -281,8 +281,8 @@ return later; queued/running, ready and failed imports remain listed on
 
 The Queue consumer runs the model independently of the browser request.
 
-The Worker loads the household's whole ingredient list — id and name, about 300
-rows — and puts it in the prompt, per #11. It asks for one JSON object:
+The Worker loads the household's whole ingredient list, about 300 rows, and puts
+the names, never the ids, in the prompt, per #11. It asks for one JSON object:
 
 ```json
 {
